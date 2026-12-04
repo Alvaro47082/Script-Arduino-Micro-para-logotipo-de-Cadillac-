@@ -1,0 +1,194 @@
+#include <Keyboard.h>
+#include <Mouse.h>
+
+const bool MODO_PRUEBA = false;
+
+// Calibración de pantalla
+const unsigned long ESPERA_INICIAL = 5000;
+const float FACTOR_PUNTERO = 1.5;
+const float ESC = 1.3;   
+const int OX = 392, OY = 348;
+
+struct Pt { int x, y; };
+const Pt BTN_RECT = {801, 127}; 
+const Pt BTN_POLI = {868, 128};
+const Pt BTN_CUBO = {457, 131};
+
+// Paleta de Paint
+const int PAL_X0 = 1199, PAL_DX = 36, PAL_Y1 = 126, PAL_Y2 = 161;
+
+enum Color { NEGRO, GRIS_OSC, GRIS_CLA, ROJO, ORO, AZUL };
+Pt colorPos(Color c) {
+  switch (c) {
+    case NEGRO:    return {PAL_X0,             PAL_Y1};
+    case GRIS_OSC: return {PAL_X0 + PAL_DX,    PAL_Y1};
+    case GRIS_CLA: return {PAL_X0 + PAL_DX,    PAL_Y2};
+    case ROJO:     return {PAL_X0 + 3*PAL_DX,  PAL_Y1};
+    case AZUL:     return {PAL_X0 + 8*PAL_DX,  PAL_Y1};
+    default:       return {PAL_X0 + 4*PAL_DX,  PAL_Y2};
+  }
+}
+
+// Creación del logo
+struct Rect { Color c; int x1, y1, x2, y2; };
+const Rect RECTS[] = {
+  {ORO,  198, 152, 428, 184},
+  {AZUL, 325, 206, 428, 224},
+
+  {ROJO, 440,  86, 550, 150},
+  {AZUL, 560,  94, 675, 112},
+  {AZUL, 440, 160, 550, 178},
+  {ORO,  440, 194, 665, 226},
+};
+const int N_RECTS = sizeof(RECTS) / sizeof(RECTS[0]);
+
+struct Poly { Color c; int n; Pt p[4]; Pt dentro; };
+const Poly POLIS[] = {
+  {ORO,   4, {{182,  86}, {428,  86}, {428, 114}, {188, 114}}, {300, 100}},
+  {NEGRO, 4, {{190, 122}, {428, 122}, {428, 144}, {195, 144}}, {300, 133}},
+  {ROJO,  4, {{205, 194}, {315, 194}, {315, 258}, {214, 258}}, {260, 225}},
+  {AZUL,  4, {{222, 268}, {315, 268}, {315, 286}, {235, 286}}, {270, 277}},
+  {ROJO,  4, {{325, 234}, {428, 234}, {428, 322}, {325, 298}}, {375, 275}},
+
+  {ROJO,  4, {{560, 122}, {673, 122}, {666, 184}, {560, 184}}, {610, 155}},
+  {NEGRO, 4, {{440, 236}, {662, 236}, {652, 258}, {440, 258}}, {540, 247}},
+  {ORO,   3, {{440, 268}, {645, 268}, {440, 322}},             {490, 285}},
+};
+const int N_POLIS = sizeof(POLIS) / sizeof(POLIS[0]);
+
+const Pt ESCUDO_EXT[] = {
+  {35, 46}, {833, 46}, {788, 125}, {768, 262}, {696, 314},
+  {434, 366}, {172, 314}, {100, 262}, {80, 125}
+};
+const int N_ESCUDO_EXT = sizeof(ESCUDO_EXT) / sizeof(ESCUDO_EXT[0]);
+
+const Pt ESCUDO_INT[] = {
+  {48, 54}, {820, 54}, {778, 127}, {758, 255}, {690, 305},
+  {434, 356}, {178, 305}, {110, 255}, {90, 127}
+};
+const int N_ESCUDO_INT = sizeof(ESCUDO_INT) / sizeof(ESCUDO_INT[0]);
+
+const Pt ESCUDO_MED[] = {
+  {162, 74}, {702, 74}, {684, 266}, {654, 290},
+  {434, 338}, {214, 290}, {192, 266}
+};
+const int N_ESCUDO_MED = sizeof(ESCUDO_MED) / sizeof(ESCUDO_MED[0]);
+
+// Movimiento del Mouse
+int cx = 0, cy = 0;
+int sx(int x) { return OX + (int)(x * ESC); }
+int sy(int y) { return OY + (int)(y * ESC); }
+
+void irAEsquina() {
+  for (int i = 0; i < 20; i++) { Mouse.move(-127, 0, 0); delay(5); }
+  for (int i = 0; i < 12; i++) { Mouse.move(0, -127, 0); delay(5); }
+  cx = 0; cy = 0;
+}
+
+void irA(int x, int y) {
+  int tx = (int)(x / FACTOR_PUNTERO + 0.5);
+  int ty = (int)(y / FACTOR_PUNTERO + 0.5);
+  int dx = tx - cx, dy = ty - cy;
+  while (dx != 0 || dy != 0) {
+    int mx = constrain(dx, -30, 30), my = constrain(dy, -30, 30);
+    Mouse.move(mx, my, 0);
+    dx -= mx; dy -= my;
+    delay(8);
+  }
+  cx = tx; cy = ty;
+}
+
+void clic(Pt p)         { irA(p.x, p.y); delay(150); Mouse.click(MOUSE_LEFT); delay(300); }
+void clic(int x, int y) { clic(Pt{x, y}); }
+
+void arrastrar(int x1, int y1, int x2, int y2) {
+  irA(x1, y1); delay(100);
+  Mouse.press(MOUSE_LEFT); delay(100);
+  irA(x2, y2); delay(100);
+  Mouse.release(MOUSE_LEFT); delay(300);
+}
+
+// Dibujo
+void abrirPaint() {
+  Keyboard.press(KEY_LEFT_GUI); Keyboard.press('r');
+  delay(100); Keyboard.releaseAll(); delay(1000);
+  Keyboard.print("mspaint"); delay(300);
+  Keyboard.write(KEY_RETURN); delay(4000);
+  Keyboard.press(KEY_LEFT_GUI); Keyboard.press(KEY_UP_ARROW);
+  delay(100); Keyboard.releaseAll(); delay(1500);
+}
+
+void trazarPoligono(const Pt* p, int n, int ix, int iy, bool rellenar) {
+  clic(BTN_POLI);
+  arrastrar(sx(p[0].x), sy(p[0].y), sx(p[1].x), sy(p[1].y));
+  for (int i = 2; i < n; i++) clic(sx(p[i].x), sy(p[i].y));
+  clic(sx(p[0].x), sy(p[0].y));
+  delay(350);
+  if (rellenar) {
+    clic(BTN_CUBO);
+    clic(sx(ix), sy(iy));
+  } else {
+    clic(sx(20), sy(20));
+  }
+}
+
+void dibujarEscudo() {
+  clic(colorPos(NEGRO));
+  trazarPoligono(ESCUDO_EXT, N_ESCUDO_EXT, 434, 200, true);
+
+  clic(colorPos(GRIS_CLA));
+  trazarPoligono(ESCUDO_INT, N_ESCUDO_INT, 434, 200, true);
+
+  clic(colorPos(NEGRO));
+  trazarPoligono(ESCUDO_INT, N_ESCUDO_INT, 434, 200, false);
+
+  clic(colorPos(GRIS_OSC));
+  trazarPoligono(ESCUDO_MED, N_ESCUDO_MED, 434, 200, true);
+
+  clic(colorPos(NEGRO));
+  trazarPoligono(ESCUDO_MED, N_ESCUDO_MED, 434, 200, false);
+}
+
+void dibujarBloques() {
+  for (int c = NEGRO; c <= AZUL; c++) {
+    if (c == GRIS_OSC || c == GRIS_CLA) continue;
+    clic(colorPos((Color)c));
+    for (int i = 0; i < N_RECTS; i++) {
+      if (RECTS[i].c != c) continue;
+      clic(BTN_RECT);
+      arrastrar(sx(RECTS[i].x1), sy(RECTS[i].y1), sx(RECTS[i].x2), sy(RECTS[i].y2));
+      clic(BTN_CUBO);
+      clic(sx((RECTS[i].x1 + RECTS[i].x2) / 2), sy((RECTS[i].y1 + RECTS[i].y2) / 2));
+    }
+    for (int i = 0; i < N_POLIS; i++) {
+      if (POLIS[i].c != c) continue;
+      trazarPoligono(POLIS[i].p, POLIS[i].n, POLIS[i].dentro.x, POLIS[i].dentro.y, true);
+    }
+  }
+
+  clic(colorPos(NEGRO));
+  for (int i = 0; i < N_RECTS; i++) {
+    if (RECTS[i].c == NEGRO) continue;
+    clic(BTN_RECT);
+    arrastrar(sx(RECTS[i].x1), sy(RECTS[i].y1), sx(RECTS[i].x2), sy(RECTS[i].y2));
+    clic(sx(20), sy(20));
+  }
+  for (int i = 0; i < N_POLIS; i++) {
+    if (POLIS[i].c == NEGRO) continue;
+    trazarPoligono(POLIS[i].p, POLIS[i].n, 0, 0, false);
+  }
+}
+
+void setup() {
+  delay(ESPERA_INICIAL);
+  Keyboard.begin();
+  Mouse.begin();
+  abrirPaint();
+  irAEsquina();
+  if (!MODO_PRUEBA) {
+    dibujarEscudo();
+    dibujarBloques();
+  }
+}
+
+void loop() {}
